@@ -1,0 +1,11 @@
+# Store text files with LF line endings, whatever the OS or core.autocrlf setting,
+# so diffs don't show line-ending noise between Windows and macOS/Linux machines.
+* text=auto eol=lf
+
+# Binary files: never convert.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
