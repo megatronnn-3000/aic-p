@@ -305,6 +305,7 @@ export function validateField(field, value, values) {
     if (/\s/.test(text) || !text.replace(/^https?:\/\//i, "").includes(".")) return "Enter a valid web address";
   }
   if (field.type === "date" && field.past && text > new Date().toISOString().slice(0, 10)) return `${field.label} can't be in the future`;
+  if (field.type === "amount" && !/^\d+(\.\d+)?$/.test(text.replace(/[,₹\s]/g, ""))) return `${field.label} must be a number, e.g. 250000`;
   return null;
 }
 

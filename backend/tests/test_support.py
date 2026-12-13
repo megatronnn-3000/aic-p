@@ -51,10 +51,12 @@ def test_mentors_are_assigned_once_and_suggested_across_startups(client, auth):
     duplicate = client.post(f"/api/admin/preincubation/{first}/mentors", json={"mentor_name": "dr. rao"}, headers=auth)
     assert duplicate.status_code == 409
 
-    directory = client.get("/api/admin/mentors", headers=auth).json
-    assert directory == [{"mentor_name": "Dr. Rao", "expertise": "Go-to-market", "organisation": "", "email": "rao@example.com", "phone": ""}]
+    # Assigned mentors are offered as suggestions through the directory, even without a profile.
+    [entry] = client.get("/api/admin/directory/mentors", headers=auth).json
+    assert (entry["name"], entry["expertise"], entry["email"], entry["listed"]) == ("Dr. Rao", "Go-to-market", "rao@example.com", False)
     assert client.post(f"/api/admin/preincubation/{second}/mentors", json=mentor, headers=auth).status_code == 201
-    assert len(client.get("/api/admin/mentors", headers=auth).json) == 1
+    [entry] = client.get("/api/admin/directory/mentors", headers=auth).json
+    assert len(entry["startups"]) == 2
 
     assert client.patch(f"/api/admin/mentors/{response.json['id']}", json={"status": "Completed"}, headers=auth).json["status"] == "Completed"
 
@@ -64,9 +66,9 @@ def test_deleting_the_application_removes_its_investors_and_mentors(app, client,
     client.post(f"/api/admin/preincubation/{app_id}/investors", json={"investor_name": "Angel"}, headers=auth)
     client.post(f"/api/admin/preincubation/{app_id}/mentors", json={"mentor_name": "Mentor"}, headers=auth)
     assert client.delete(f"/api/admin/preincubation/applications/{app_id}", headers=auth).status_code == 200
-    assert client.get("/api/admin/mentors", headers=auth).json == []
+    assert client.get("/api/admin/directory/mentors", headers=auth).json == []
+    assert client.get("/api/admin/directory/investors", headers=auth).json == []
 
 
 def test_requires_login(client):
     assert client.post("/api/admin/preincubation/1/mentors", json={"mentor_name": "X"}).status_code == 401
-    assert client.get("/api/admin/mentors").status_code == 401

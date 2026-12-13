@@ -4,7 +4,7 @@ import { ChoiceField, FileField, SelectField, TextAreaField, TextField } from ".
 const INPUT_TYPES = { email: "email", tel: "tel", url: "text", date: "date", time: "time" };
 
 /** Render one schema field (see lib/formSchemas.js) with the right control. */
-export function SchemaField({ field, value, values, onChange, error, disabled }) {
+export function SchemaField({ field, value, values, onChange, error, disabled, autoFocus }) {
   const required = isRequired(field, values);
   const common = {
     id: `f-${field.name}`,
@@ -14,6 +14,7 @@ export function SchemaField({ field, value, values, onChange, error, disabled })
     error,
     disabled,
     className: field.wide ? "form-grid__wide" : "",
+    "data-autofocus": autoFocus || undefined, // picked up by <Dialog>
   };
 
   switch (field.type) {

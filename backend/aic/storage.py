@@ -285,15 +285,15 @@ def list_files(conn, owner_type, owner_id, source=db.FILE_SOURCE_APPLICANT):
     return [file_info(r) for r in rows]
 
 
-def delete_owner_files(conn, storage, owner_type, owner_id):
-    rows = conn.execute(
-        select(db.files.c.id, db.files.c.storage_key).where(
-            db.files.c.owner_type == owner_type, db.files.c.owner_id == owner_id
-        )
-    ).all()
+def delete_owner_files(conn, storage, owner_type, owner_id, fields=None):
+    """Delete a record's files — all of them, or only those in ``fields``."""
+    where = [db.files.c.owner_type == owner_type, db.files.c.owner_id == owner_id]
+    if fields is not None:
+        where.append(db.files.c.field.in_(list(fields)))
+    rows = conn.execute(select(db.files.c.id, db.files.c.storage_key).where(*where)).all()
     for row in rows:
         storage.delete(row.storage_key, conn=conn)
-    conn.execute(delete(db.files).where(db.files.c.owner_type == owner_type, db.files.c.owner_id == owner_id))
+    conn.execute(delete(db.files).where(*where))
 
 
 def build_zip(conn, storage, owner_type, owner_id, labels):

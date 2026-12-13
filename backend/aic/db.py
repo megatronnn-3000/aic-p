@@ -125,7 +125,7 @@ module_records = Table(
 )
 
 # Every uploaded file, whatever it belongs to. ``owner_type`` is one of
-# preincubation / incubation / internship / startup / record.
+# preincubation / incubation / internship / startup / record / partner / bill / notesheet / review.
 # ``source`` separates what the applicant/startup submitted ("applicant") from
 # documents AIC issues to them ("aic": offer letters, certificates, …).
 files = Table(
@@ -173,8 +173,111 @@ startup_mentors = Table(
     Index("ix_startup_mentors_owner", "owner_type", "owner_id"),
 )
 
+# Mentor and investor directory. Startups link to a profile by name (see
+# routes/directory.py), so people assigned before they had a profile still count.
+mentor_profiles = Table(
+    "mentor_profiles",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    *_text_columns(forms.MENTOR_PROFILE_FIELDS),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+)
+
+investor_profiles = Table(
+    "investor_profiles",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    *_text_columns(forms.INVESTOR_PROFILE_FIELDS),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+)
+
+# Companies AIC has partnered with. Logo and agreement live in ``files``
+# (owner_type "partner").
+corporate_partners = Table(
+    "corporate_partners",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    *_text_columns(forms.PARTNER_FIELDS),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+)
+
+# Finance. Scanned copies live in ``files`` (owner_type "bill" / "notesheet").
+bills = Table(
+    "bills",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    *_text_columns(forms.BILL_FIELDS),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+)
+
+notesheets = Table(
+    "notesheets",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    *_text_columns(forms.NOTESHEET_FIELDS),
+    _timestamp("created_at"),
+    _timestamp("updated_at"),
+)
+
+# Monthly reviews: one per startup per month (``period`` is YYYY-MM). The
+# startup fills in its update through an emailed link signed with ``nonce``
+# (routes/reviews.py); AIC then adds its review. ``owner_type`` is
+# preincubation (an approved pre-incubation application) or startup (an
+# incubated startup). Attachments live in ``files`` (owner_type "review").
+monthly_reviews = Table(
+    "monthly_reviews",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("owner_type", String(30), nullable=False),
+    Column("owner_id", Integer, nullable=False),
+    Column("period", String(7), nullable=False),
+    Column("status", String(20), nullable=False, default="Requested", server_default="Requested"),
+    Column("nonce", String(40), nullable=False),
+    Column("stage", Text, nullable=False, default="", server_default=""),
+    *_text_columns(forms.REVIEW_UPDATE_FIELDS),
+    *_text_columns(forms.REVIEW_STAFF_FIELDS),
+    Column("sent_to", Text, nullable=False, default="", server_default=""),
+    Column("requested_at", DateTime, nullable=False, default=utcnow),
+    Column("reminded_at", DateTime, nullable=True),
+    Column("reminder_count", Integer, nullable=False, default=0, server_default="0"),
+    Column("submitted_at", DateTime, nullable=True),
+    Column("reviewed_at", DateTime, nullable=True),
+    _timestamp("updated_at"),
+    Index("ix_monthly_reviews_owner_period", "owner_type", "owner_id", "period", unique=True),
+    Index("ix_monthly_reviews_period", "period"),
+)
+
+# Announcements: one email (an event, a notice) sent to many startups at once
+# (routes/announcements.py). ``audiences`` is a comma-separated list of
+# audience keys; ``recipients`` keeps one "email\tstartup" line per address.
+announcements = Table(
+    "announcements",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("subject", Text, nullable=False),
+    Column("message", Text, nullable=False),
+    Column("event_date", Text, nullable=False, default="", server_default=""),
+    Column("event_time", Text, nullable=False, default="", server_default=""),
+    Column("venue", Text, nullable=False, default="", server_default=""),
+    Column("link_url", Text, nullable=False, default="", server_default=""),
+    Column("link_label", Text, nullable=False, default="", server_default=""),
+    Column("audiences", Text, nullable=False, default="", server_default=""),
+    Column("sector", Text, nullable=False, default="", server_default=""),
+    Column("recipients", Text, nullable=False, default="", server_default=""),
+    Column("recipient_count", Integer, nullable=False, default=0, server_default="0"),
+    Column("emailed_count", Integer, nullable=False, default=0, server_default="0"),
+    Column("failed", Text, nullable=False, default="", server_default=""),
+    Column("sent_by", Text, nullable=False, default="", server_default=""),
+    _timestamp("created_at"),
+)
+
 FILE_SOURCE_APPLICANT = "applicant"
 FILE_SOURCE_AIC = "aic"
+FILE_SOURCE_PHOTO = "photo"  # photos staff keep of an applicant/startup (events, demos, visits)
 
 # File contents when STORAGE_BACKEND=database (keeps everything in Postgres,
 # so a free-tier host with an ephemeral disk loses nothing on redeploy).

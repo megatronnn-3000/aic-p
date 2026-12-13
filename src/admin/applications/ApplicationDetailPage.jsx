@@ -21,6 +21,8 @@ import { AicDocuments } from "../../components/AicDocuments";
 import { PrintBrand } from "../../components/Brand";
 import { ConfirmDialog } from "../../components/Dialog";
 import { FileList } from "../../components/FileList";
+import { MonthlyReviews } from "../../components/MonthlyReviews";
+import { Photos } from "../../components/Photos";
 import { StartupSupport } from "../../components/StartupSupport";
 import { TabBar } from "../../components/TabBar";
 import { TextField } from "../../components/fields";
@@ -145,7 +147,9 @@ function buildTabs(programKey, form, record) {
     tabs.push({ id: "investors", label: "Investors", count: record.investors.length }, { id: "mentors", label: "Mentors", count: record.mentors.length });
   }
   if (programKey === "incubation") tabs.push({ id: "evaluations", label: "Evaluations", count: record.eval_count });
+  if (programKey === "preincubation" || programKey === "incubation") tabs.push({ id: "photos", label: "Photos", count: record.photos.length });
   tabs.push({ id: "aic", label: "Issued by AIC", count: record.aic_documents.length });
+  if (inProgram(programKey, record)) tabs.push({ id: "reviews", label: "Monthly reviews" });
   return tabs;
 }
 
@@ -159,7 +163,7 @@ export function ApplicationDetailPage({ program: programKey }) {
   const { refreshCounts } = useOutletContext() || {};
   const { data: loaded, error, loading, reload, setData } = useApi(`/api/admin/${programKey}/applications/${id}`);
   // Older API versions don't send these lists; never let a missing field crash the page.
-  const record = loaded && { ...loaded, files: loaded.files || [], aic_documents: loaded.aic_documents || [], evaluations: loaded.evaluations || [], investors: loaded.investors || [], mentors: loaded.mentors || [] };
+  const record = loaded && { ...loaded, files: loaded.files || [], aic_documents: loaded.aic_documents || [], evaluations: loaded.evaluations || [], investors: loaded.investors || [], mentors: loaded.mentors || [], photos: loaded.photos || [] };
   const [transition, setTransition] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -250,6 +254,15 @@ export function ApplicationDetailPage({ program: programKey }) {
         onChange={(list) => setData((prev) => ({ ...prev, [activeTab]: list }))}
       />
     );
+  } else if (activeTab === "photos") {
+    panel = (
+      <Photos
+        ownerType={programKey}
+        ownerId={record.id}
+        photos={record.photos}
+        onChange={(list) => setData((prev) => ({ ...prev, photos: list }))}
+      />
+    );
   } else if (activeTab === "aic") {
     panel = (
       <AicDocuments
@@ -260,6 +273,8 @@ export function ApplicationDetailPage({ program: programKey }) {
         onChange={(list) => setData((prev) => ({ ...prev, aic_documents: list }))}
       />
     );
+  } else if (activeTab === "reviews") {
+    panel = <MonthlyReviews ownerType={programKey} ownerId={record.id} startupName={title} onProfileChange={reload} />;
   }
 
   return (

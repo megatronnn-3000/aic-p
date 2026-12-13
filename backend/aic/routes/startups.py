@@ -4,7 +4,7 @@ from sqlalchemy import delete, func, insert, select, update
 
 from .. import db, forms, storage
 from ..auth import require_admin
-from . import support
+from . import reviews, support
 from .common import error, max_file_bytes, svc, validation_error
 
 bp = Blueprint("startups", __name__, url_prefix="/api/admin/startups")
@@ -134,6 +134,7 @@ def delete_startup(startup_id):
             return error("Startup not found.", 404)
         storage.delete_owner_files(conn, services.storage, OWNER, startup_id)
         support.delete_owner_entries(conn, OWNER, startup_id)
+        reviews.delete_owner_reviews(conn, services.storage, OWNER, startup_id)
         conn.execute(delete(t).where(t.c.id == startup_id))
     return jsonify(ok=True)
 

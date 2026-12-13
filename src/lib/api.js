@@ -130,6 +130,21 @@ export async function api(path, { method = "GET", json, form, signal, auth = tru
   return data;
 }
 
+/**
+ * Build a multipart body: arrays become repeated keys, `files` maps field →
+ * File, and each name in `remove` sends `remove_<name>=1`.
+ */
+export function formDataFrom(values, files = {}, remove = []) {
+  const data = new FormData();
+  Object.entries(values).forEach(([key, value]) => {
+    if (Array.isArray(value)) value.forEach((item) => data.append(key, item));
+    else data.append(key, value ?? "");
+  });
+  Object.entries(files).forEach(([key, file]) => file && data.append(key, file));
+  remove.forEach((name) => data.append(`remove_${name}`, "1"));
+  return data;
+}
+
 /** Multipart upload with progress (fetch cannot report upload progress). */
 export function upload(path, formData, { method = "POST", auth = true, onProgress } = {}) {
   return new Promise((resolve, reject) => {

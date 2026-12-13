@@ -38,6 +38,9 @@ const KINDS = {
     icon: HandCoins,
     fields: INVESTOR_FIELDS,
     nameField: "investor_name",
+    // Assignment field -> directory profile field, filled in when a known name is picked.
+    fromDirectory: { investor_type: "investor_type", contact_email: "email" },
+    suggestionHint: (profile) => profile.investor_type,
     addLabel: "Record investment",
     emptyTitle: "No investments recorded",
     emptyText: "Record each investor who has put money into the startup.",
@@ -55,6 +58,8 @@ const KINDS = {
     icon: UserRoundCheck,
     fields: MENTOR_FIELDS,
     nameField: "mentor_name",
+    fromDirectory: { expertise: "expertise", organisation: "organisation", email: "email", phone: "phone" },
+    suggestionHint: (profile) => profile.expertise,
     addLabel: "Assign mentor",
     emptyTitle: "No mentors assigned",
     emptyText: "Assign a mentor to guide the startup through the program.",
@@ -188,16 +193,17 @@ function EntryDialog({ kind, initial, onClose, onSave }) {
   const [values, setValues] = useState(() => ({ ...blank(config.fields), ...initial }));
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
-  // Mentors already assigned to other startups, offered as suggestions.
-  const { data: directory } = useApi(kind === "mentors" ? "/api/admin/mentors" : null);
+  // The mentor / investor directory (which includes everyone already assigned
+  // to a startup), offered as name suggestions.
+  const { data: directory } = useApi(`/api/admin/directory/${kind}`);
 
   const set = (name, value) => {
     setValues((prev) => {
       const next = { ...prev, [name]: value };
-      const known = name === "mentor_name" && directory?.find((m) => m.mentor_name.toLowerCase() === value.trim().toLowerCase());
+      const known = name === config.nameField && directory?.find((p) => p.name.toLowerCase() === value.trim().toLowerCase());
       if (known) {
-        // Fill in the mentor's details without overwriting anything typed already.
-        for (const key of ["expertise", "organisation", "email", "phone"]) if (!next[key]) next[key] = known[key];
+        // Fill in their details without overwriting anything typed already.
+        for (const [key, from] of Object.entries(config.fromDirectory)) if (!next[key] && known[from]) next[key] = known[from];
       }
       return next;
     });
@@ -257,7 +263,7 @@ function EntryDialog({ kind, initial, onClose, onSave }) {
           if (field.type === "textarea") {
             return <TextAreaField key={field.name} {...common} rows={3} maxLength={field.maxLength} onChange={(e) => set(field.name, e.target.value)} />;
           }
-          const isName = field.name === "mentor_name";
+          const isName = field.name === config.nameField;
           return (
             <TextField
               key={field.name}
@@ -274,15 +280,13 @@ function EntryDialog({ kind, initial, onClose, onSave }) {
             />
           );
         })}
-        {kind === "mentors" && (
-          <datalist id={listId}>
-            {(directory || []).map((m) => (
-              <option key={m.mentor_name} value={m.mentor_name}>
-                {m.expertise}
-              </option>
-            ))}
-          </datalist>
-        )}
+        <datalist id={listId}>
+          {(directory || []).map((profile) => (
+            <option key={profile.name} value={profile.name}>
+              {config.suggestionHint(profile)}
+            </option>
+          ))}
+        </datalist>
       </form>
     </Dialog>
   );

@@ -102,5 +102,45 @@
   "incubationScaleMax": 5,
   "investorTypes": ["Angel investor", "Venture capital", "Government / grant", "Corporate", "Accelerator / incubator", "Friends & family", "Other"],
   "investmentInstruments": ["Equity", "Convertible note / SAFE", "Grant", "Debt", "Other"],
-  "mentorStatuses": ["Active", "Completed"]
+  "mentorStatuses": ["Active", "Completed"],
+  "partnershipTypes": [
+    "CSR / funding",
+    "Recruitment & internships",
+    "Technology & credits",
+    "Mentorship",
+    "Sponsorship",
+    "Research collaboration",
+    "Market access",
+    "Other"
+  ],
+  "partnerStatuses": ["Active", "In discussion", "Inactive"],
+  "financeHeads": [
+    "Events & programmes",
+    "Infrastructure",
+    "Equipment & lab",
+    "Startup support",
+    "Professional services",
+    "Marketing & outreach",
+    "Travel",
+    "Office & supplies",
+    "Utilities",
+    "Other"
+  ],
+  "billStatuses": ["Pending", "Approved", "Paid", "Rejected"],
+  "notesheetStatuses": ["Draft", "Submitted", "Approved", "Rejected"],
+  "reviewStatuses": ["Requested", "Submitted", "Reviewed"],
+  "reviewHealth": ["On track", "Needs attention", "At risk"],
+  "reviewHelpAreas": [
+    "Mentorship",
+    "Investor introductions",
+    "Customer / market access",
+    "Legal & compliance",
+    "Product & technology",
+    "Lab / facility access",
+    "Hiring",
+    "Marketing & branding",
+    "Grants & schemes",
+    "Other"
+  ],
+  "reviewRatings": ["1", "2", "3", "4", "5"]
 }

@@ -37,21 +37,8 @@ def _owner_exists(conn, owner_type, owner_id):
     return conn.execute(select(table.c.id).where(table.c.id == owner_id)).first() is not None
 
 
-@bp.get("/mentors")
-@require_admin
-def mentor_directory():
-    """Distinct mentors already assigned anywhere, newest details first — offered as suggestions."""
-    t = db.startup_mentors
-    with svc().engine.connect() as conn:
-        rows = conn.execute(select(t).order_by(t.c.updated_at.desc())).all()
-    seen, out = set(), []
-    for row in rows:
-        key = row.mentor_name.lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append({name: getattr(row, name) for name in ("mentor_name", "expertise", "organisation", "email", "phone")})
-    return jsonify(sorted(out, key=lambda m: m["mentor_name"].lower()))
+# Name suggestions for these forms come from the mentor / investor directory
+# (routes/directory.py), which also lists everyone assigned here.
 
 
 @bp.post("/<any(preincubation, startup):owner_type>/<int:owner_id>/<any(investors, mentors):kind>")

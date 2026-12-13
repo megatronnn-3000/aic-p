@@ -10,6 +10,7 @@ import { formatDate, safeUrl } from "../../lib/format";
 import { FILE_LABELS, STARTUP_SECTIONS } from "../../lib/startupSchema";
 import { useToast } from "../../lib/toast-context";
 import { useApi } from "../../lib/useApi";
+import { MonthlyReviews } from "../../components/MonthlyReviews";
 import { DocumentsCard } from "../applications/ApplicationDetailPage";
 import { StageBadge } from "./StartupsPage";
 
@@ -49,6 +50,7 @@ export function StartupDetailPage() {
     { id: "details", label: "Details" },
     { id: "documents", label: "Startup's documents", count: documents.length },
     { id: "aic", label: "Issued by AIC", count: startup.aic_documents.length },
+    { id: "reviews", label: "Monthly reviews" },
   ];
   const activeTab = tabs.some((t) => t.id === params.get("tab")) ? params.get("tab") : "details";
   const selectTab = (tabId) => setParams(tabId === "details" ? {} : { tab: tabId }, { replace: true });
@@ -134,6 +136,7 @@ export function StartupDetailPage() {
             onChange={(list) => setData((prev) => ({ ...prev, aic_documents: list }))}
           />
         )}
+        {activeTab === "reviews" && <MonthlyReviews ownerType="startup" ownerId={startup.id} startupName={startup.startup_name} onProfileChange={reload} />}
       </div>
 
       <ConfirmDialog

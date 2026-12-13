@@ -79,6 +79,18 @@ def dashboard():
                 attention.append(item)
         attention.sort(key=lambda item: item["submitted_at"], reverse=True)
 
+        # Finance items waiting on someone: bills to approve, notesheets submitted for approval.
+        bills_pending = conn.execute(
+            select(func.count(db.bills.c.id)).where(db.bills.c.status == "Pending")
+        ).scalar_one()
+        notesheets_pending = conn.execute(
+            select(func.count(db.notesheets.c.id)).where(db.notesheets.c.status == "Submitted")
+        ).scalar_one()
+
+        reviews_to_review = conn.execute(
+            select(func.count(db.monthly_reviews.c.id)).where(db.monthly_reviews.c.status == "Submitted")
+        ).scalar_one()
+
         upcoming_pitches = [
             dict(db.serialize(row), reference=db.reference("preincubation", row.id))
             for row in conn.execute(
@@ -105,6 +117,8 @@ def dashboard():
         startups={"total": startup_total, "graduated": startup_graduated},
         records=record_counts,
         open_enquiries=open_enquiries,
+        finance={"bills_pending": bills_pending, "notesheets_pending": notesheets_pending},
+        reviews={"to_review": reviews_to_review},
         attention=attention[:8],
         upcoming_pitches=upcoming_pitches,
         upcoming_events=upcoming_events,

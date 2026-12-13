@@ -1,16 +1,21 @@
 import { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AdminLayout } from "./admin/AdminLayout";
+import { AnnouncementsPage } from "./admin/announcements/AnnouncementsPage";
 import { ApplicationDetailPage } from "./admin/applications/ApplicationDetailPage";
 import { ApplicationsPage } from "./admin/applications/ApplicationsPage";
 import { NewApplicationPage } from "./admin/applications/NewApplicationPage";
 import { DashboardPage } from "./admin/DashboardPage";
+import { DirectoryPage } from "./admin/directory/DirectoryPage";
 import { CombinedReportPage } from "./admin/evaluations/CombinedReportPage";
+import { FinancePage } from "./admin/finance/FinancePage";
 import { IncubationEvaluationPage } from "./admin/evaluations/IncubationEvaluationPage";
 import { LeaderboardPage } from "./admin/evaluations/LeaderboardPage";
 import { PreIncubationEvaluationPage } from "./admin/evaluations/PreIncubationEvaluationPage";
 import { LoginPage } from "./admin/LoginPage";
+import { PartnersPage } from "./admin/partners/PartnersPage";
 import { RecordsPage, RecordsRoute } from "./admin/records/RecordsPage";
+import { ReviewsPage } from "./admin/reviews/ReviewsPage";
 import { StartupDetailPage } from "./admin/startups/StartupDetailPage";
 import { StartupFormPage } from "./admin/startups/StartupFormPage";
 import { StartupsPage } from "./admin/startups/StartupsPage";
@@ -20,6 +25,7 @@ import { ApplyPage } from "./public/ApplyPage";
 import { HomePage } from "./public/HomePage";
 import { NotFoundPage } from "./public/NotFoundPage";
 import { PublicLayout } from "./public/PublicLayout";
+import { ReviewFormPage } from "./public/ReviewFormPage";
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -60,6 +66,7 @@ export default function App() {
             }
           />
           <Route path="apply/:program" element={<ApplyPage />} />
+          <Route path="review/:token" element={<ReviewFormPage />} />
         </Route>
 
         <Route path="admin/login" element={<LoginPage />} />
@@ -94,6 +101,15 @@ export default function App() {
           <Route path="internship/interns" element={<ApplicationsPage key="intern/current" view="internship/interns" />} />
           <Route path="internship/past" element={<ApplicationsPage key="intern/past" view="internship/past" />} />
           <Route path="internship/enquiries" element={<RecordsPage module="enquiry" category="internship" />} />
+
+          <Route path="reviews" element={<ReviewsPage />} />
+          <Route path="announcements" element={<AnnouncementsPage />} />
+          <Route path="mentors" element={<DirectoryPage key="mentors" kind="mentors" />} />
+          <Route path="investors" element={<DirectoryPage key="investors" kind="investors" />} />
+          <Route path="partners" element={<PartnersPage />} />
+          <Route path="finance" element={<Navigate to="/admin/finance/bills" replace />} />
+          <Route path="finance/bills" element={<FinancePage key="bills" kind="bills" />} />
+          <Route path="finance/notesheets" element={<FinancePage key="notesheets" kind="notesheets" />} />
 
           <Route path="records/:module/:category" element={<RecordsRoute />} />
           <Route path="*" element={<NotFoundPage home="/admin" />} />

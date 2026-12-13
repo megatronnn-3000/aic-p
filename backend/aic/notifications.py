@@ -1,4 +1,6 @@
 """Email content for application events."""
+import re
+
 from . import db
 from .mailer import render_email
 
@@ -156,3 +158,62 @@ def document_shared(mailer, owner_type, record, title, attachment):
         ),
         attachments=[attachment],
     )
+
+
+def review_requested(mailer, to, founder, startup, period_label, link, reminder=False):
+    """Ask a startup for its monthly update (or remind it). ``link`` opens the form; no login needed."""
+    heading = f"Reminder: your {period_label} update" if reminder else f"Your monthly update for {period_label}"
+    opening = (
+        f"This is a reminder that we haven't yet received {startup}'s update for {period_label}."
+        if reminder
+        else f"It's time for {startup}'s monthly review. Please tell us how {period_label} went."
+    )
+    mailer.send(
+        to,
+        f"{heading}: {startup}",
+        render_email(
+            heading,
+            [
+                f"Hello {founder or 'there'},",
+                opening,
+                "The form takes about ten minutes: your key numbers, highlights, challenges, goals for next month "
+                "and anything you need from AIC. You can come back to the same link to make changes until we "
+                "have reviewed it.",
+            ],
+            [("Startup", startup), ("Month", period_label)],
+            action=("Share your update", link),
+        ),
+    )
+
+
+def admin_review_submitted(mailer, admin_email, startup, period_label, help_areas, resubmitted=False):
+    if not admin_email:
+        return
+    details = [("Startup", startup), ("Month", period_label)]
+    if help_areas:
+        details.append(("Help asked for", help_areas))
+    mailer.send(
+        admin_email,
+        f"{'Updated' if resubmitted else 'New'} monthly update: {startup} ({period_label})",
+        render_email(
+            "Monthly update received",
+            [
+                f"{startup} has {'changed' if resubmitted else 'sent'} its update for {period_label}. "
+                "Sign in to the staff workspace to review it."
+            ],
+            details,
+            closing="",
+        ),
+    )
+
+
+def announcement(founder, startup, subject, message, details=(), link=None):
+    """An announcement (event invite, notice) for one startup. Returns (subject, html).
+
+    ``message`` is the text staff wrote; blank lines separate paragraphs.
+    ``link`` is an optional (label, url) button.
+    """
+    text = message.replace("\r\n", "\n")
+    paragraphs = [part.strip() for part in re.split(r"\n\s*\n", text) if part.strip()]
+    greeting = f"Hello {founder or (startup and f'{startup} team') or 'there'},"
+    return subject, render_email(subject, [greeting, *paragraphs], list(details) or None, action=link)

@@ -102,6 +102,11 @@ export function AdminLayout() {
                 <NavLink key={item.to} to={item.to} end={item.end} className="nav-link" onClick={closeNav}>
                   <Icon aria-hidden="true" />
                   {item.label}
+                  {item.count && counts[item.count] > 0 && (
+                    <span className="nav-link__count" aria-label={`${counts[item.count]} waiting`}>
+                      {counts[item.count]}
+                    </span>
+                  )}
                 </NavLink>
               );
             }

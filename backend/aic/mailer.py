@@ -18,10 +18,13 @@ import ssl
 import threading
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
 
 ORANGE = "#F47920"
 INK = "#161616"
+RESEND_BATCH_SIZE = 100
+PARALLEL_SENDS = 4  # concurrent API calls for providers without a batch endpoint
 
 
 class Mailer:
@@ -47,51 +50,111 @@ class Mailer:
 
     def _deliver(self, to, subject, body_html, attachments=()):
         try:
-            if self.provider == "console":
-                names = [a["filename"] for a in attachments]
-                self.sent.append({"to": to, "subject": subject, "html": body_html, "attachments": names})
-                self.logger.info("[mail:console] to=%s subject=%s attachments=%s", to, subject, names)
-            elif self.provider == "brevo":
-                self._post_json(
-                    "https://api.brevo.com/v3/smtp/email",
-                    {"api-key": self.config["BREVO_API_KEY"], "accept": "application/json"},
-                    {
-                        "sender": {"name": self.config["MAIL_FROM_NAME"], "email": self.config["MAIL_FROM"]},
-                        "to": [{"email": to}],
-                        "subject": subject,
-                        "htmlContent": body_html,
-                        **(
-                            {"attachment": [{"name": a["filename"], "content": _b64(a)} for a in attachments]}
-                            if attachments
-                            else {}
-                        ),
-                    },
-                )
-            elif self.provider == "resend":
-                self._post_json(
-                    "https://api.resend.com/emails",
-                    {"Authorization": f"Bearer {self.config['RESEND_API_KEY']}"},
-                    {
-                        "from": f"{self.config['MAIL_FROM_NAME']} <{self.config['MAIL_FROM']}>",
-                        "to": [to],
-                        "subject": subject,
-                        "html": body_html,
-                        **(
-                            {"attachments": [{"filename": a["filename"], "content": _b64(a)} for a in attachments]}
-                            if attachments
-                            else {}
-                        ),
-                    },
-                )
-            elif self.provider == "smtp":
-                self._send_smtp(to, subject, body_html, attachments)
-            else:
-                self.logger.error("Unknown MAIL_PROVIDER '%s'; email to %s not sent", self.provider, to)
-                return
-            if self.provider != "console":
-                self.logger.info("Email sent to %s (%s)", to, subject)
+            self._deliver_one(to, subject, body_html, attachments)
         except Exception as exc:  # never let email break the request
             self.logger.error("Email to %s failed via %s: %s", to, self.provider, exc)
+
+    def _deliver_one(self, to, subject, body_html, attachments=()):
+        """Send one email now. Raises on failure."""
+        if self.provider == "console":
+            names = [a["filename"] for a in attachments]
+            self.sent.append({"to": to, "subject": subject, "html": body_html, "attachments": names})
+            self.logger.info("[mail:console] to=%s subject=%s attachments=%s", to, subject, names)
+            return
+        if self.provider == "brevo":
+            self._post_json(
+                "https://api.brevo.com/v3/smtp/email",
+                {"api-key": self.config["BREVO_API_KEY"], "accept": "application/json"},
+                {
+                    "sender": {"name": self.config["MAIL_FROM_NAME"], "email": self.config["MAIL_FROM"]},
+                    "to": [{"email": to}],
+                    "subject": subject,
+                    "htmlContent": body_html,
+                    **(
+                        {"attachment": [{"name": a["filename"], "content": _b64(a)} for a in attachments]}
+                        if attachments
+                        else {}
+                    ),
+                },
+            )
+        elif self.provider == "resend":
+            self._post_json(
+                "https://api.resend.com/emails",
+                {"Authorization": f"Bearer {self.config['RESEND_API_KEY']}"},
+                {
+                    **self._resend_message(to, subject, body_html),
+                    **(
+                        {"attachments": [{"filename": a["filename"], "content": _b64(a)} for a in attachments]}
+                        if attachments
+                        else {}
+                    ),
+                },
+            )
+        elif self.provider == "smtp":
+            with self._smtp_connection() as server:
+                server.send_message(self._smtp_message(to, subject, body_html, attachments))
+        else:
+            raise RuntimeError(f"Unknown MAIL_PROVIDER '{self.provider}'")
+        self.logger.info("Email sent to %s (%s)", to, subject)
+
+    def send_many(self, messages):
+        """Send many emails now, in as few provider calls as possible, and report the outcome.
+
+        ``messages`` is a list of (to, subject, body_html). Unlike ``send`` this waits for
+        delivery (serverless hosts stop background threads once the response is sent).
+        Returns the addresses that could not be sent.
+        """
+        if not self.enabled:
+            return [to for to, _subject, _html in messages]
+        failed = []
+        if self.provider == "resend":
+            # Resend's batch endpoint takes up to 100 emails per call.
+            for start in range(0, len(messages), RESEND_BATCH_SIZE):
+                chunk = messages[start : start + RESEND_BATCH_SIZE]
+                try:
+                    self._post_json(
+                        "https://api.resend.com/emails/batch",
+                        {"Authorization": f"Bearer {self.config['RESEND_API_KEY']}"},
+                        [self._resend_message(to, subject, body) for to, subject, body in chunk],
+                    )
+                except Exception as exc:
+                    self.logger.error("Batch email to %d recipients failed via resend: %s", len(chunk), exc)
+                    failed.extend(to for to, _subject, _html in chunk)
+        elif self.provider == "smtp":
+            # One connection for the whole send.
+            try:
+                with self._smtp_connection() as server:
+                    for to, subject, body in messages:
+                        try:
+                            server.send_message(self._smtp_message(to, subject, body))
+                        except smtplib.SMTPException as exc:
+                            self.logger.error("Email to %s failed via smtp: %s", to, exc)
+                            failed.append(to)
+            except Exception as exc:
+                self.logger.error("SMTP connection failed: %s", exc)
+                return [to for to, _subject, _html in messages]
+        else:
+            def attempt(message):
+                try:
+                    self._deliver_one(*message)
+                    return None
+                except Exception as exc:
+                    self.logger.error("Email to %s failed via %s: %s", message[0], self.provider, exc)
+                    return message[0]
+
+            workers = 1 if self.provider == "console" else PARALLEL_SENDS
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                failed = [to for to in pool.map(attempt, messages) if to]
+        self.logger.info("Sent %d of %d emails", len(messages) - len(failed), len(messages))
+        return failed
+
+    def _resend_message(self, to, subject, body_html):
+        return {
+            "from": f"{self.config['MAIL_FROM_NAME']} <{self.config['MAIL_FROM']}>",
+            "to": [to],
+            "subject": subject,
+            "html": body_html,
+        }
 
     def _post_json(self, url, headers, payload):
         request = urllib.request.Request(
@@ -107,7 +170,7 @@ class Mailer:
             detail = exc.read().decode("utf-8", "replace")[:300]
             raise RuntimeError(f"HTTP {exc.code}: {detail}") from exc
 
-    def _send_smtp(self, to, subject, body_html, attachments=()):
+    def _smtp_message(self, to, subject, body_html, attachments=()):
         message = EmailMessage()
         message["From"] = f"{self.config['MAIL_FROM_NAME']} <{self.config['MAIL_FROM']}>"
         message["To"] = to
@@ -117,6 +180,9 @@ class Mailer:
         for item in attachments:
             maintype, _, subtype = (item.get("content_type") or "application/octet-stream").partition("/")
             message.add_attachment(item["content"], maintype=maintype, subtype=subtype or "octet-stream", filename=item["filename"])
+        return message
+
+    def _smtp_connection(self):
         host, port = self.config["SMTP_HOST"], self.config["SMTP_PORT"]
         context = ssl.create_default_context()
         if port == 465:
@@ -124,20 +190,32 @@ class Mailer:
         else:
             server = smtplib.SMTP(host, port, timeout=15)
             server.starttls(context=context)
-        with server:
-            if self.config["SMTP_USERNAME"]:
+        if self.config["SMTP_USERNAME"]:
+            try:
                 server.login(self.config["SMTP_USERNAME"], self.config["SMTP_PASSWORD"])
-            server.send_message(message)
+            except Exception:
+                server.close()
+                raise
+        return server
 
 
 def _b64(attachment):
     return base64.b64encode(attachment["content"]).decode("ascii")
 
 
-def render_email(heading, paragraphs, details=None, closing="Regards,<br><strong>AIC MUJ Incubation Foundation</strong>"):
-    """Build a simple branded HTML email. ``paragraphs`` and ``details`` values are escaped."""
+def render_email(heading, paragraphs, details=None, closing="Regards,<br><strong>AIC MUJ Incubation Foundation</strong>", action=None):
+    """Build a simple branded HTML email. ``paragraphs`` and ``details`` values are escaped.
+    ``action`` is an optional (label, url) button shown after the paragraphs."""
     esc = html.escape
-    body = "".join(f'<p style="margin:0 0 14px;line-height:1.55">{esc(p)}</p>' for p in paragraphs)
+    body = "".join(f'<p style="margin:0 0 14px;line-height:1.55;white-space:pre-line">{esc(p)}</p>' for p in paragraphs)
+    if action:
+        label, url = action
+        body += (
+            f'<p style="margin:6px 0 18px"><a href="{esc(url, quote=True)}" style="display:inline-block;background:{ORANGE};'
+            f'color:#FFFFFF;text-decoration:none;font-weight:600;padding:11px 20px;border-radius:6px">{esc(label)}</a></p>'
+            f'<p style="margin:0 0 14px;line-height:1.55;font-size:13px;color:#6B6B6B">Or open this link: '
+            f'<a href="{esc(url, quote=True)}" style="color:#6B6B6B;word-break:break-all">{esc(url)}</a></p>'
+        )
     rows = ""
     if details:
         rows = "".join(

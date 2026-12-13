@@ -80,6 +80,27 @@ export function formatAmount(value) {
   return value === "" || value == null || Number.isNaN(Number(value)) ? "" : inr.format(Number(value));
 }
 
+/** Multi-choice values are stored as "A, B"; this returns ["A", "B"]. */
+export function splitList(value) {
+  if (Array.isArray(value)) return value;
+  return String(value || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/** Indian financial year (April–March) a YYYY-MM-DD date falls in, by its starting year. */
+export function financialYear(value) {
+  const match = /^(\d{4})-(\d{2})/.exec(value || "");
+  if (!match) return null;
+  const year = Number(match[1]);
+  return Number(match[2]) >= 4 ? year : year - 1;
+}
+
+export function financialYearLabel(startYear) {
+  return `FY ${startYear}–${String((startYear + 1) % 100).padStart(2, "0")}`;
+}
+
 export function plural(count, word, pluralWord = `${word}s`) {
   return `${count} ${count === 1 ? word : pluralWord}`;
 }

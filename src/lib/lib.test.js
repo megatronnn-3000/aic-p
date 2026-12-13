@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { toCsv } from "./csv";
-import { formatBytes, initials, safeUrl } from "./format";
+import { financialYear, financialYearLabel, formatBytes, initials, safeUrl, splitList } from "./format";
 import { FORMS, allFields, emptyValues, isRequired, isVisible, validateField, validateStep } from "./formSchemas";
 import options from "./options";
+import { change, currentPeriod, formatPeriod, previousPeriod, recentPeriods } from "./reviews";
 
 const field = (name) => allFields(FORMS["pre-incubation"]).find((f) => f.name === name);
 const file = (name, size = 100) => ({ name, size });
@@ -97,5 +98,53 @@ describe("format helpers", () => {
     expect(formatBytes(2048)).toBe("2 KB");
     expect(formatBytes(3 * 1024 * 1024)).toBe("3.0 MB");
     expect(initials("asha verma rao")).toBe("AV");
+  });
+
+  it("places dates in the April–March financial year", () => {
+    expect(financialYear("2026-03-31")).toBe(2025);
+    expect(financialYear("2026-04-01")).toBe(2026);
+    expect(financialYear("")).toBeNull();
+    expect(financialYearLabel(2026)).toBe("FY 2026–27");
+    expect(financialYearLabel(2099)).toBe("FY 2099–00");
+  });
+
+  it("splits stored multi-choice values", () => {
+    expect(splitList("CSR / funding, Mentorship")).toEqual(["CSR / funding", "Mentorship"]);
+    expect(splitList("")).toEqual([]);
+    expect(splitList(["A"])).toEqual(["A"]);
+  });
+
+  it("validates rupee amounts like the API", () => {
+    const amount = { name: "amount", label: "Amount (₹)", type: "amount" };
+    expect(validateField(amount, "₹25,00,000", {})).toBeNull();
+    expect(validateField(amount, "1200.50", {})).toBeNull();
+    expect(validateField(amount, "lots", {})).toMatch(/must be a number/);
+    expect(validateField(amount, "-5", {})).toMatch(/must be a number/);
+  });
+});
+
+describe("monthly review helpers", () => {
+  it("works out previous months across a year boundary", () => {
+    expect(previousPeriod("2026-01")).toBe("2025-12");
+    expect(previousPeriod("2026-11")).toBe("2026-10");
+  });
+
+  it("lists recent months newest first", () => {
+    expect(recentPeriods(3, new Date(2026, 0, 15))).toEqual(["2026-01", "2025-12", "2025-11"]);
+    expect(currentPeriod(new Date(2026, 11, 31))).toBe("2026-12");
+  });
+
+  it("names months", () => {
+    expect(formatPeriod("2026-11")).toBe("November 2026");
+    expect(formatPeriod("2026-11", true)).toMatch(/^Nov/);
+    expect(formatPeriod("bad")).toBe("bad");
+  });
+
+  it("calculates month-on-month change only when both figures are numbers", () => {
+    expect(change("120", "100")).toBe(20);
+    expect(change("50", "100")).toBe(-50);
+    expect(change("", "100")).toBeNull();
+    expect(change("10", "0")).toBeNull();
+    expect(change("0", "0")).toBe(0);
   });
 });

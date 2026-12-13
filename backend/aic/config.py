@@ -88,6 +88,9 @@ def load_config(overrides=None):
         "MAIL_PROVIDER": env.get("MAIL_PROVIDER", "").strip().lower(),
         "MAIL_FROM": env.get("MAIL_FROM", ""),
         "MAIL_FROM_NAME": env.get("MAIL_FROM_NAME", "AIC MUJ Incubation Foundation"),
+        # Public address of the portal, used in links emailed to startups (monthly
+        # review requests). When unset, the address staff are using is used.
+        "PORTAL_URL": env.get("PORTAL_URL", "").strip().rstrip("/"),
         "ADMIN_NOTIFY_EMAIL": env.get("ADMIN_NOTIFY_EMAIL", ""),
         "BREVO_API_KEY": env.get("BREVO_API_KEY", ""),
         "RESEND_API_KEY": env.get("RESEND_API_KEY", ""),

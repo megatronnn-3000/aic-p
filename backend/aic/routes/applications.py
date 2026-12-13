@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select, update
 
 from .. import db, forms, notifications, storage
 from ..auth import require_admin
-from . import support
+from . import reviews, support
 from .common import PROGRAMS, error, json_body, svc, validation_error
 
 bp = Blueprint("applications", __name__, url_prefix="/api/admin")
@@ -85,6 +85,8 @@ def _detail(conn, program, record_id):
     item["reference"] = db.reference(program.key, record_id)
     item["files"] = storage.list_files(conn, program.key, record_id)
     item["aic_documents"] = storage.list_files(conn, program.key, record_id, source=db.FILE_SOURCE_AIC)
+    if program.key in ("preincubation", "incubation"):
+        item["photos"] = storage.list_files(conn, program.key, record_id, source=db.FILE_SOURCE_PHOTO)
     if program.key == "preincubation":
         item["evaluation"] = _parse_json(row.evaluation)
         item["evaluation_total"] = _score_total((item["evaluation"] or {}).get("scores", {})) if item["evaluation"] else None
@@ -210,6 +212,7 @@ def delete_application(program_key, record_id):
         storage.delete_owner_files(conn, services.storage, program.key, record_id)
         if program.key == "preincubation":
             support.delete_owner_entries(conn, program.key, record_id)
+            reviews.delete_owner_reviews(conn, services.storage, program.key, record_id)
         if program.key == "incubation":
             conn.execute(delete(db.incubation_evaluations).where(db.incubation_evaluations.c.application_id == record_id))
         conn.execute(delete(program.table).where(program.table.c.id == record_id))

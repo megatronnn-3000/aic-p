@@ -249,6 +249,122 @@ MENTOR_FIELDS = [
     Field("notes", "Notes", kind="long"),
 ]
 
+# Directory profiles. Startups link to them by name (startup_mentors.mentor_name,
+# startup_investments.investor_name), so lengths match the assignment fields.
+MENTOR_PROFILE_FIELDS = [
+    Field("name", "Mentor name", required=True, max_length=150),
+    Field("organisation", "Organisation / designation", max_length=200),
+    Field("expertise", "Areas of expertise", max_length=200),
+    Field("email", "Email", kind="email"),
+    Field("phone", "Phone", kind="phone"),
+    Field("linkedin", "LinkedIn profile", kind="url"),
+    Field("city", "City", max_length=80),
+    Field("notes", "Notes", kind="long"),
+]
+
+INVESTOR_PROFILE_FIELDS = [
+    Field("name", "Investor / fund name", required=True, max_length=150),
+    Field("investor_type", "Investor type", choices=OPTIONS["investorTypes"]),
+    Field("contact_person", "Contact person", max_length=120),
+    Field("email", "Email", kind="email"),
+    Field("phone", "Phone", kind="phone"),
+    Field("website", "Website / LinkedIn", kind="url"),
+    Field("sector_focus", "Sector focus", max_length=300),
+    Field("ticket_size", "Typical ticket size", max_length=100),
+    Field("notes", "Notes", kind="long"),
+]
+
+PARTNER_FIELDS = [
+    Field("company_name", "Company name", required=True, max_length=150),
+    Field("industry", "Industry", max_length=120),
+    Field("website", "Website", kind="url"),
+    Field("partnership_types", "Partnership type", choices=OPTIONS["partnershipTypes"], multi=True),
+    Field("status", "Status", choices=OPTIONS["partnerStatuses"]),
+    Field("partner_since", "Partner since", kind="date"),
+    Field("valid_until", "Agreement valid until", kind="date"),
+    Field("description", "What the partnership covers", kind="long"),
+    Field("contact_name", "Contact person", max_length=120),
+    Field("contact_designation", "Designation", max_length=120),
+    Field("contact_email", "Contact email", kind="email"),
+    Field("contact_phone", "Contact phone", kind="phone"),
+    Field("notes", "Internal notes", kind="long"),
+]
+
+PARTNER_FILES = [
+    FileField("logo", "Logo", ["image"]),
+    FileField("agreement", "Agreement / MoU", ["pdf", "image", "word"]),
+]
+
+BILL_FIELDS = [
+    Field("vendor", "Vendor / payee", required=True, max_length=150),
+    Field("bill_number", "Bill / invoice no.", max_length=60),
+    Field("bill_date", "Bill date", kind="date"),
+    Field("amount", "Amount (₹)", required=True, kind="amount"),
+    Field("head", "Expense head", choices=OPTIONS["financeHeads"]),
+    Field("status", "Status", choices=OPTIONS["billStatuses"]),
+    Field("paid_on", "Paid on", kind="date"),
+    Field("payment_reference", "Payment reference", max_length=100),
+    Field("description", "Purpose", kind="long"),
+    Field("notes", "Notes", kind="long"),
+]
+
+NOTESHEET_FIELDS = [
+    Field("subject", "Subject", required=True, max_length=200),
+    Field("reference_number", "Notesheet no.", max_length=60),
+    Field("notesheet_date", "Date", kind="date"),
+    Field("amount", "Amount (₹)", kind="amount"),
+    Field("head", "Expense head", choices=OPTIONS["financeHeads"]),
+    Field("raised_by", "Raised by", max_length=120),
+    Field("approving_authority", "Approving authority", max_length=120),
+    Field("status", "Status", choices=OPTIONS["notesheetStatuses"]),
+    Field("decided_on", "Approved / rejected on", kind="date"),
+    Field("description", "Details", kind="long"),
+    Field("notes", "Notes", kind="long"),
+]
+
+FINANCE_FILES = [
+    FileField("attachment", "Scanned copy", ["pdf", "image", "word", "excel"]),
+]
+
+# Monthly review: what a startup reports through its emailed link
+# (routes/reviews.py). Figures are for the month under review, except
+# funds_raised_total, which is the running total so it can update the profile.
+REVIEW_UPDATE_FIELDS = [
+    Field("submitted_by", "Your name", required=True, max_length=120),
+    Field("revenue", "Revenue this month (₹)", kind="amount"),
+    Field("customers", "Paying customers / active users", kind="amount"),
+    Field("team_size", "Team size (full-time)", kind="amount"),
+    Field("funds_raised_total", "Total funds raised to date (₹)", kind="amount"),
+    Field("runway_months", "Runway (months)", kind="amount"),
+    Field("highlights", "Highlights and milestones this month", required=True, kind="long"),
+    Field("challenges", "Challenges", kind="long"),
+    Field("next_goals", "Goals for next month", required=True, kind="long"),
+    Field("help_areas", "Where AIC can help", choices=OPTIONS["reviewHelpAreas"], multi=True),
+    Field("help_needed", "Details of the help you need", kind="long"),
+    Field("aic_rating", "How useful was AIC's support this month?", choices=OPTIONS["reviewRatings"]),
+    Field("aic_feedback", "Feedback for AIC", kind="long"),
+]
+
+# The startup's current stage is checked against its own program's list
+# (pre-incubation and incubation use different stages), so it isn't a Field.
+REVIEW_STAGE_CHOICES = {
+    "preincubation": OPTIONS["preIncubationStages"],
+    "startup": OPTIONS["startupStages"],
+}
+
+REVIEW_UPDATE_FILES = [
+    FileField("attachments", "Attachments", ["pdf", "image", "word", "excel", "powerpoint"], multiple=True),
+]
+
+# AIC's side of the review.
+REVIEW_STAFF_FIELDS = [
+    Field("health", "Health", choices=OPTIONS["reviewHealth"]),
+    Field("review_notes", "Reviewer comments", kind="long"),
+    Field("action_items", "Action items", kind="long"),
+    Field("follow_up_on", "Follow up on", kind="date"),
+    Field("reviewer", "Reviewed by", max_length=120),
+]
+
 RECORD_MODULES = {
     "enquiry": ["preincubation", "incubation", "internship"],
     "events": ["upcoming", "past", "registrations"],
