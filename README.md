@@ -7,8 +7,8 @@ The application and program-management portal for **AIC MUJ Incubation Foundatio
 
 | Part | Stack | Hosted on |
 | --- | --- | --- |
-| Frontend | React 19, React Router 7, Vite 8, Lucide icons | Vercel |
-| API | Flask 3, SQLAlchemy Core (SQLite or PostgreSQL) | Vercel (or Render, see below) |
+| Frontend | React 19, React Router 7, Vite 8, Lucide icons | Netlify |
+| API | Flask 3, SQLAlchemy Core (SQLite or PostgreSQL) | Render |
 
 ```
 backend/
@@ -73,36 +73,27 @@ TEST_DATABASE_URL=postgresql://user@localhost:5432/aic_test .venv/Scripts/python
 
 ## Deploying
 
-### Vercel (frontend and API in one project)
+The frontend is a static site on **Netlify**; the API runs on **Render**. They are on different sites, so the frontend is built with the API's address (`VITE_API_URL`) and the API allows the frontend's address (`CORS_ORIGINS`). Staff sessions use bearer tokens rather than cookies, so the cross-site setup works in every browser.
 
-[`vercel.json`](vercel.json) deploys the repository as one Vercel project with two [services](https://vercel.com/docs/services) on a single domain:
+### API on Render
 
-| Service | Root | Served at | Notes |
-| --- | --- | --- | --- |
-| `app` | `.` | every path except `/api/*` | Vite build. Unknown paths fall back to `index.html` for client-side routing. |
-| `backend` | `backend/` | `/api/*` | Flask (`backend/app.py`). Vercel passes the original path through, so the blueprints' `/api/...` prefixes match as they are. |
-
-Because both share a domain, the frontend calls the API with relative `/api/...` URLs: there is no CORS or `VITE_API_URL` setup. The services never call each other, so no service bindings are declared. `vercel dev` runs both locally.
-
-1. **Project settings** — import the repository with the Root Directory at the repository root and set the Framework Preset to **Services** (Settings → Build and Deployment, or `vercel project update --framework services`).
-2. **Database** — Vercel's filesystem is read-only, so SQLite cannot be used: create a free PostgreSQL database on [Neon](https://neon.tech) or [Supabase](https://supabase.com) and set `DATABASE_URL` (the API refuses to start on Vercel without it). Use the provider's pooled connection string, since every function instance opens its own connections.
-3. **Files** — with Postgres configured, uploads are stored in the database by default; for larger volumes use an S3-compatible bucket (`STORAGE_BACKEND=s3` and the `S3_*` variables).
-4. **Email** — set `MAIL_PROVIDER=brevo` (or `resend`) as described under Render below. On Vercel mail is sent inline (`MAIL_ASYNC` defaults to off) because a function can be frozen as soon as the response is sent.
-5. **Environment variables** — at minimum `SECRET_KEY`, `ADMIN_PASSWORD`, `DATABASE_URL` and the email variables, for both Production and Preview. Every variable is described in [`backend/.env.example`](backend/.env.example). Without a fixed `SECRET_KEY` each function instance signs sessions with its own key and staff are signed out at random.
-
-**Limits to plan around.** Vercel Functions cap request and response bodies at **4.5 MB**. An upload whose total size is larger is rejected before it reaches Flask, and so is a download or a *Download all* zip larger than that, while the forms accept up to 20 MB per file (`MAX_FILE_MB` in `src/lib/formSchemas.js`). The login and submission rate limiters are also kept in memory per function instance, so they are weaker than on a single server. If that does not suit the volume of documents you handle, keep the API on Render instead.
-
-### Alternative: API on Render
-
-To keep the API off Vercel, remove the `backend` service and the `/api/` rewrite from `vercel.json`, deploy the frontend as a plain Vite project, and set `VITE_API_URL` to the Render URL. Render's free tier has an **ephemeral disk** (it is wiped on every deploy and restart) and **blocks outbound SMTP**. So for production:
+Render's free tier has an **ephemeral disk** (it is wiped on every deploy and restart) and **blocks outbound SMTP**. So for production:
 
 1. **Database** — create a free PostgreSQL database on a host that keeps data, e.g. [Neon](https://neon.tech) or [Supabase](https://supabase.com) (Render's own free Postgres is deleted after 30 days). Put its connection string in `DATABASE_URL`.
 2. **Files** — with Postgres configured, uploads are stored in the database by default (`STORAGE_BACKEND=database`), so nothing else is needed. For large volumes, use an S3-compatible bucket instead (Cloudflare R2 has a free tier): set `STORAGE_BACKEND=s3` and the `S3_*` variables.
 3. **Email** — create a free [Brevo](https://www.brevo.com) account, verify a sender address (an address on a domain you control gives the best deliverability), and set `MAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `MAIL_FROM` and `ADMIN_NOTIFY_EMAIL`. [Resend](https://resend.com) also works (`MAIL_PROVIDER=resend`) if you can verify a domain.
 4. **Service settings** — Root directory `backend`, build command `pip install -r requirements.txt`, start command `gunicorn app:app`.
-5. **Environment variables** — at minimum `SECRET_KEY`, `ADMIN_PASSWORD`, `DATABASE_URL`, plus the email variables above. Every variable is described in [`backend/.env.example`](backend/.env.example). `CORS_ORIGINS` must include the frontend's URL.
+5. **Environment variables** — at minimum `SECRET_KEY`, `ADMIN_PASSWORD`, `DATABASE_URL`, `CORS_ORIGINS` (the Netlify site's address, e.g. `https://<site>.netlify.app`), plus the email variables above. Every variable is described in [`backend/.env.example`](backend/.env.example). To let Netlify deploy previews call the API too, set `CORS_ORIGIN_REGEX`, e.g. `https://[a-z0-9-]+--<site>\.netlify\.app`.
 
 The first start creates all tables automatically. Staff sign-in stays disabled until `ADMIN_PASSWORD` (or `ADMIN_PASSWORD_HASH`) is set.
+
+### Frontend on Netlify
+
+[`netlify.toml`](netlify.toml) builds the site with `npm run build`, publishes `dist/`, serves `index.html` for client-side routes such as `/admin/login`, and sets caching and security headers.
+
+1. **Site settings** — import the repository; the build settings come from `netlify.toml` (Node 24).
+2. **Environment variables** — set `VITE_API_URL` to the Render service's URL, without a trailing slash (e.g. `https://<service>.onrender.com`). It is baked in at build time, so redeploy after changing it.
+3. **Render** — add the Netlify address to the API's `CORS_ORIGINS` (see above). If you use a custom domain, list that too, and set `PORTAL_URL` so links emailed to startups use it.
 
 Old links of the form `/?view=form` redirect to the Pre-Incubation application.
 
@@ -118,5 +109,5 @@ Old links of the form `/?view=form` redirect to the Pre-Incubation application.
 - **Email** is sent on submission (applicant + `ADMIN_NOTIFY_EMAIL`), on decisions (staff can untick “Email the applicant”) and when a pitch is scheduled.
 - **Monthly reviews**: staff request an update for a month (one startup, or every pre-incubated and incubated startup at once from *Monthly reviews*). Each startup is emailed a signed link to `/review/<token>`, a form that needs no login. It can edit its answers until staff complete the review. Links point at `PORTAL_URL` when set, otherwise at the address staff are using. Without email configured, staff copy each link and send it themselves.
 - **Announcements** (*Announcements* in the sidebar): email an event or notice to incubated, graduated and/or pre-incubation startups, optionally one sector only. Each startup gets its own copy addressed to its founder (no shared To/CC list); staff can preview the email and send a test to themselves first. Sending waits for the provider (Resend's batch API, 100 per call; Brevo and SMTP send each email) and every send is kept in a history with who received it and any addresses that failed. Free plans limit daily sends (Brevo about 300 a day, Resend about 100 a day).
-- **Cold starts**: an idle API takes a few seconds to wake on Vercel (up to about a minute on Render's free tier). The site warms it up when the home page loads and shows a “Connecting to the server…” notice during slow requests.
+- **Cold starts**: an idle API on Render's free tier takes up to about a minute to wake. The site warms it up when the home page loads and shows a “Connecting to the server…” notice during slow requests.
 - **Existing SQLite databases** from the previous version are upgraded automatically on first start; the original file is copied to `startups.db.pre-upgrade-backup` and old tables are kept as `legacy_*`.

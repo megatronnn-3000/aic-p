@@ -2,7 +2,7 @@
 
 A single staff account (``ADMIN_USERNAME`` / ``ADMIN_PASSWORD``) signs in and
 receives a signed, expiring bearer token. Tokens are used instead of cookies
-because the frontend (Vercel) and API (Render) are on different sites, and
+because the frontend (Netlify) and API (Render) are on different sites, and
 browsers such as Safari block third-party cookies.
 """
 import hmac

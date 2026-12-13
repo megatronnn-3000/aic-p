@@ -62,16 +62,17 @@ def test_password_hash_can_be_supplied_instead_of_plain_password(make_app):
     assert client.post("/api/auth/login", json={"username": "admin", "password": "hashed-pw"}).status_code == 200
 
 
-def test_cors_allows_configured_origin_with_authorization_header(client):
+def test_cors_allows_configured_origin_with_authorization_header(make_app):
+    client = make_app(CORS_ORIGINS=["https://aic-portal.netlify.app"]).test_client()
     response = client.options(
         "/api/admin/dashboard",
         headers={
-            "Origin": "https://pre-incubation-ui.vercel.app",
+            "Origin": "https://aic-portal.netlify.app",
             "Access-Control-Request-Method": "GET",
             "Access-Control-Request-Headers": "authorization",
         },
     )
-    assert response.headers.get("Access-Control-Allow-Origin") == "https://pre-incubation-ui.vercel.app"
+    assert response.headers.get("Access-Control-Allow-Origin") == "https://aic-portal.netlify.app"
     assert "authorization" in response.headers.get("Access-Control-Allow-Headers", "").lower()
 
     evil = client.options(

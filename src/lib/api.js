@@ -1,9 +1,10 @@
 /**
  * API client.
  *
- * The API is served from the same origin as the app (Vercel routes /api/* to
- * the Flask service; in development Vite proxies it), so requests use relative
- * paths. VITE_API_URL only needs setting when the API is hosted elsewhere.
+ * In production the app (Netlify) and the API (Render) are on different sites:
+ * VITE_API_URL holds the API's address and is baked in at build time. In
+ * development it is left empty and Vite proxies /api to Flask, so requests use
+ * relative paths.
  *
  * Staff requests carry a bearer token (stored in localStorage) instead of a
  * cookie, so the API also works from a different site (Safari blocks
